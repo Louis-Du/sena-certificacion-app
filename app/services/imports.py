@@ -42,6 +42,7 @@ from app.services.requirement_conflicts import (
     requirement_conflict_summary,
     requirement_conflicts,
 )
+from app.services.requirements import RECEIVED_DATE_NOTE
 from app.services.validation import (
     TYPE_LABELS,
     ValidationResult,
@@ -1234,9 +1235,9 @@ _EVIDENCE_DATE_FIELDS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# Nota estable para distinguir en el historial un evento fechado por el
-# documento de uno fechado por la importacion.
-_RECEIVED_DATE_NOTE = "Fecha de recibido según consolidado"
+# Nota estable compartida con ``app.services.requirements`` para reconocer un
+# evento fechado por el documento y no por la importación.
+_RECEIVED_DATE_NOTE = RECEIVED_DATE_NOTE
 
 
 def _received_date_for(record: dict[str, Any], field: str) -> date | None:
@@ -1362,6 +1363,7 @@ def _sync_actas_requirements(
                 status=status,
                 source=source,
                 recorded_at=event_at,
+                received_date=received_date,
                 note=_RECEIVED_DATE_NOTE if received_date is not None else None,
                 force_history=received_date is not None,
                 dedupe_history=True,

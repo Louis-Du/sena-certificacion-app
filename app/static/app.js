@@ -2559,14 +2559,13 @@ function requirementSourceLabel(source) {
   return source || "Origen no registrado";
 }
 
-function formatRequirementHistoryDate(value) {
-  if (!value) return "Sin fecha";
-  // recorded_at se guarda en UTC. Si la API entrega una fecha sin zona horaria,
-  // se interpreta como UTC para evitar el desfase de 5 horas de Colombia.
-  const normalized = /(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
-  const date = new Date(normalized);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" });
+function formatBusinessDate(value) {
+  // Fechas de negocio (recibido, terminación, evaluación) llegan como ISO sin
+  // hora. Se muestran con el mismo criterio en todo el detalle y nunca se
+  // sustituyen por la marca de tiempo de importación.
+  if (!value) return "Sin dato";
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
+  return match ? match[1] : String(value);
 }
 
 function requirementStatusChipVariant(status) {
@@ -2591,7 +2590,7 @@ function renderRequirementHistory(items) {
   const header = document.createElement("div");
   header.className = "requirement-history-header";
   header.setAttribute("aria-hidden", "true");
-  ["Fecha", "Requisito", "Origen", "Estado"].forEach((title) => {
+  ["Recibido", "Requisito", "Origen", "Estado"].forEach((title) => {
     const cell = document.createElement("span");
     cell.textContent = title;
     header.appendChild(cell);
@@ -2602,10 +2601,14 @@ function renderRequirementHistory(items) {
     const row = document.createElement("div");
     row.className = "requirement-history-row";
 
-    const when = document.createElement("time");
+    // La fecha principal es la de recibido real (ACTAS 2026). La marca de
+    // importación (recorded_at) no se usa como sustituto: si no hay dato, se
+    // muestra "Sin dato".
+    const receivedDate = event.received_date || "";
+    const when = document.createElement(receivedDate ? "time" : "span");
     when.className = "requirement-history-date";
-    when.dateTime = event.recorded_at || "";
-    when.textContent = formatRequirementHistoryDate(event.recorded_at);
+    if (receivedDate) when.dateTime = receivedDate;
+    when.textContent = formatBusinessDate(receivedDate);
 
     const req = document.createElement("span");
     req.className = "requirement-history-req";
@@ -2637,7 +2640,7 @@ function fillDetailList(container, entries) {
     const term = document.createElement("dt");
     term.textContent = label;
     const description = document.createElement("dd");
-    description.textContent = value || "No disponible";
+    description.textContent = value || "Sin dato";
     container.append(term, description);
   });
 }
@@ -2665,17 +2668,25 @@ async function loadLearnerDetail(learnerId) {
       ["Nivel de formación", info.training_type],
       ["Estado", info.certification_status],
     ]);
-    // Seguimiento de certificacion: el motivo (PENDIENTES) y los datos de
-    // contacto solo se muestran si el archivo los aporto; no se rellenan.
+    // Seguimiento de certificacion: los campos de ACTAS 2026 se muestran en
+    // orden y con "Sin dato" cuando el archivo no los trae. El motivo y el
+    // teléfono se conservan al final solo cuando existen.
+    const dates = result.dates || {};
     const trackingEntries = [
-      ["Motivo de no certificación", info.non_certification_reason],
       ["Instructor de seguimiento", info.instructor],
       ["N° de acta", info.act_number],
       ["Correo", info.email],
-      ["Teléfono", info.phone],
       ["Mes de certificación", info.certification_month],
-      ["Recibido en admon. educativa", info.administrative_receipt_date],
-    ].filter(([, value]) => value);
+      ["Recibido en admon. educativa", formatBusinessDate(info.administrative_receipt_date)],
+      ["Terminación de ficha", formatBusinessDate(info.termination_date || dates.termination_date)],
+      ["Fecha de evaluación", formatBusinessDate(info.evaluation_date || dates.evaluation_date)],
+    ];
+    if (info.non_certification_reason) {
+      trackingEntries.push(["Motivo de no certificación", info.non_certification_reason]);
+    }
+    if (info.phone) {
+      trackingEntries.push(["Teléfono", info.phone]);
+    }
     learnerTrackingSection.hidden = trackingEntries.length === 0;
     if (trackingEntries.length) {
       fillDetailList(learnerTracking, trackingEntries);
@@ -2689,11 +2700,11 @@ async function loadLearnerDetail(learnerId) {
     ]);
     renderRequirementsPanel(result.requirements);
     renderRequirementHistory(result.requirement_history);
-    const dates = result.dates || {};
+    // La terminación de ficha ya se muestra en Seguimiento; aquí solo queda el
+    // inicio de ficha para no duplicar el dato.
     const extraEntries = [
-      ["Inicio de ficha", dates.start_date],
-      ["Terminación de ficha", dates.termination_date],
-    ].filter(([, value]) => value);
+      ["Inicio de ficha", formatBusinessDate(dates.start_date)],
+    ].filter(([, value]) => value !== "Sin dato");
     learnerMoreData.hidden = extraEntries.length === 0;
     if (extraEntries.length) {
       fillDetailList(learnerExtra, extraEntries);

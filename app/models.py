@@ -94,6 +94,9 @@ class Learner(Base):
     email: Mapped[str | None] = mapped_column(String(200), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     termination_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Fecha de evaluación de la etapa productiva (columna FECHA DE EVALUACIÓN de
+    # ACTAS 2026). Es un dato de seguimiento del expediente, no un requisito.
+    evaluation_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Fecha de recibido del expediente en administracion educativa (columna
     # FECHA DE RECIBIDO EN ADMON EDUCATIVA de ACTAS 2026). Es un dato de
@@ -205,6 +208,11 @@ class RequirementStatusHistory(Base):
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+    # Fecha de negocio en que se recibió el requisito según ACTAS 2026. Es
+    # independiente de ``recorded_at`` (marca de tiempo del import o de la
+    # edición manual): si el archivo no trae la fecha, queda NULL y la interfaz
+    # muestra "Sin dato" en lugar de usar la fecha de importación.
+    received_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     source: Mapped[str | None] = mapped_column(String(100), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Origen de una decision de conflicto: user | bulk | rule. Las decisiones
