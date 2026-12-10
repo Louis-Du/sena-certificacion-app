@@ -32,10 +32,7 @@ def test_sheets_auto_refresh_covers_list_detail_and_indicators():
     # Indicadores y sus metricas complementarias.
     assert "await loadIndicadores();" in APP_JS
     assert "window.SenaUI?.loadIndicadoresExtras?.();" in APP_JS
-    # Actas e historial tambien se mantienen al dia.
-    assert "await loadActs();" in APP_JS
-    assert "if (!actDetail.hidden && currentActId) {" in APP_JS
-    assert "await loadActDetail(currentActId);" in APP_JS
+    # El historial tambien se mantiene al dia.
     assert "await loadHistory();" in APP_JS
 
 

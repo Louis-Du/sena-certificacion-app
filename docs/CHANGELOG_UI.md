@@ -64,7 +64,7 @@ Se completó la modernización visual integral de la aplicación web local de se
 | **Carga y Validación de Archivos** | **Real** | Endpoint `/api/files/validate` y `/api/imports/{id}/confirm`. |
 | **Listado y Filtros de Aprendices** | **Real** | Endpoint `/api/learners` con paginación, filtros de estado y búsqueda. |
 | **Detalle de Aprendiz** | **Real** | Endpoint `/api/learners/{id}` con requisitos y trazabilidad. |
-| **Registro y Consulta de Actas** | **Real** | Formulario y listado sincronizados con la tabla `acts` en SQLite. |
+| **Actas del período (Indicadores)** | **Real** | Tabla resumen del consolidado; la gestión manual de actas queda disponible solo por API. |
 | **Tablero de Indicadores y Gráficas** | **Real** | Endpoint `/api/indicadores` con renderizado Chart.js. |
 
 ---

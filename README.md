@@ -57,7 +57,7 @@ dentro del proceso de la aplicacion (tambien dentro del `.exe`) cada
 
 La interfaz consulta `GET /api/sheets/sync` cada 12 segundos. Cuando
 `last_import_at` cambia (es decir, el worker acaba de importar), la vista abierta
-se recarga sola: listado y ficha del aprendiz, detalle de actas o indicadores,
+se recarga sola: listado y ficha del aprendiz o indicadores,
 sin recargar la pagina ni pedir al usuario que pulse "Actualizar".
 
 ### Desempate condicional (`conflict_resolution`)
@@ -438,11 +438,12 @@ Comportamientos que NO estan definidos funcionalmente y por eso solo se document
 
 - `history` del detalle del aprendiz permanece vacio: `ImportHistory`/`ImportedRecord` no
   tienen relacion con `Learner`.
-- Importar un archivo de tipo "Acta de certificacion" solo registra la importacion; no crea
-  un `Act` (las actas se registran manualmente en la pestaña Actas).
+- Importar un archivo de tipo "Acta de certificacion" crea o actualiza el `Act` y vincula
+  los aprendices identificados; la gestion manual de actas solo esta disponible por API.
 - Al reimportar un aprendiz con datos modificados, el resumen cuenta el registro como
   "nuevo" (la llave es un hash del contenido); el aprendiz si se actualiza sin duplicarse.
-- La interfaz de actas no tiene controles para editar ni eliminar actas (solo la API).
+- La interfaz no incluye una vista dedicada de actas: el resumen documental se consulta
+  en Indicadores y las actas se cargan desde la vista Cargar.
 - `_upgrade_sqlite_schema` solo agrega `import_history.error_count`, `import_history.user_name`
   y `requirements.requirement_type`; otros cambios de esquema en bases antiguas no se migran.
 

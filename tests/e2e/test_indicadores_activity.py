@@ -3,8 +3,8 @@
 Cubre:
 * El único gráfico temporal usa el mes de certificación del consolidado.
 * Causas normalizadas + auditoría sin "diferencia de −N".
-* Actas del consolidado: columnas de fecha/tipo ocultas si no hay dato y enlace
-  al detalle cuando el acta está registrada en el módulo Actas.
+* Actas del consolidado: columnas de fecha/tipo ocultas si no hay dato y
+  visibles cuando el acta está registrada localmente.
 """
 
 from pathlib import Path
@@ -98,7 +98,7 @@ def test_causas_normalizadas_y_auditoria_clara(page, app_url):
     assert "incidencias" in auditoria
 
 
-def test_actas_sin_columnas_vacias_y_enlace_al_detalle(page, app_url):
+def test_actas_sin_columnas_vacias_y_fecha_tipo_del_registro_local(page, app_url):
     _importar_actas(page, app_url)
     _abrir_indicadores(page)
 
@@ -113,7 +113,7 @@ def test_actas_sin_columnas_vacias_y_enlace_al_detalle(page, app_url):
     assert "no vienen en la hoja CERTIFICADOS" in nota
     assert "No disponible" not in page.locator("#indicadores-actas-table").text_content()
 
-    # Registrar en el módulo Actas un acta con el número del consolidado.
+    # Registrar localmente un acta con el número del consolidado.
     numero = page.request.get(f"{app_url}/api/indicadores").json()["ultimas_actas"][0][
         "number"
     ]
@@ -138,10 +138,3 @@ def test_actas_sin_columnas_vacias_y_enlace_al_detalle(page, app_url):
     tabla = page.locator("#indicadores-actas-table").text_content()
     assert "2026-08-12" in tabla
     assert "Certificación" in tabla
-    assert "Ver" in tabla
-
-    page.locator("#indicadores-actas-table button[data-act-id]").first.click()
-    page.wait_for_selector("#actas-view:not([hidden])")
-    page.wait_for_selector("#act-detail:not([hidden])")
-    page.wait_for_selector("#act-detail-title")
-    assert page.locator("#act-detail-title").text_content().strip() == numero

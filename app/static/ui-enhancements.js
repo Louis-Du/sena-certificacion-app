@@ -3980,7 +3980,6 @@
       }
       const target = [
         "aprendices",
-        "actas",
         "indicadores",
         "informe-gestion",
       ].includes(viewName)
@@ -4003,7 +4002,7 @@
     if (hash === "dashboard") {
       window.showView?.("indicadores", false);
     } else if (
-      ["aprendices", "actas", "indicadores", "historial", "informe-gestion"].includes(
+      ["aprendices", "indicadores", "historial", "informe-gestion"].includes(
         hash,
       )
     ) {

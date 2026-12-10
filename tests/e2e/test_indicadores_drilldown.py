@@ -46,7 +46,7 @@ def _texto_visible(page):
 
 def test_no_queda_copy_de_prototipo_en_la_ui(page, app_url):
     page.goto(app_url)
-    for vista in ["carga", "indicadores", "aprendices", "actas"]:
+    for vista in ["carga", "indicadores", "aprendices"]:
         page.click(f'a[data-view="{vista}"]')
         page.wait_for_timeout(250)
         texto = _texto_visible(page)
@@ -119,7 +119,8 @@ def test_drilldown_acta_y_certificados_sin_enlace(page, app_url):
     _importar_actas(page, app_url)
     _abrir_indicadores(page)
 
-    # Los KPI actuales son informativos; el drill-down disponible está en Actas.
+    # Los KPI actuales son informativos; el drill-down disponible está en la
+    # pestaña "Actas del período" de Indicadores.
     assert page.locator("#indicadores-kpis .panel").count() == 3
 
     page.click("#tab-actas")
