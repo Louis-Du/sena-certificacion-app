@@ -257,7 +257,7 @@ Tambien pueden ejecutarse por archivo, por ejemplo:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_learner_detail.py
-.\.venv\Scripts\python.exe -m pytest tests/e2e/test_e2e_acts.py
+.\.venv\Scripts\python.exe -m pytest tests/e2e/test_learners.py
 .\.venv\Scripts\python.exe -m pytest tests/e2e --headed   # ver el navegador
 ```
 
@@ -428,7 +428,7 @@ Archivo: [`tests/test_import_flow.py`](./tests/test_import_flow.py)
 Ultima ejecucion (entorno virtual limpio, Chromium headless):
 
 ```text
-134 passed, 1 warning in 80s     (93 sin E2E en ~4 s + 41 E2E)
+521 passed, 1 warning in ~320s     (492 sin E2E + 29 E2E con Chromium headless)
 ```
 
 La unica advertencia corresponde a la compatibilidad futura entre `Starlette

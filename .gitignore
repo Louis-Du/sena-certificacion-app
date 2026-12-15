@@ -13,6 +13,9 @@ __pycache__/
 *.so
 .Python
 
+# Caché de pytest
+.pytest_cache/
+
 # Archivos de distribución / builds
 build/
 develop-eggs/
