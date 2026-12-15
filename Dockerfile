@@ -17,7 +17,8 @@ COPY app ./app
 # final de la API:
 #   docker build --target test -t sena-certificacion-app-tests .
 #   docker run --rm sena-certificacion-app-tests
-# Las pruebas E2E quedan excluidas por pytest.ini (--ignore=tests/e2e).
+# Las pruebas E2E se excluyen con `-m "not e2e"` porque la imagen no
+# instala el navegador de Playwright.
 FROM base AS test
 
 COPY pytest.ini ./
@@ -27,7 +28,7 @@ COPY archivos_prueba ./archivos_prueba
 COPY demo.py ./
 COPY SenaCertificacionDemo.spec ./
 
-CMD ["pytest"]
+CMD ["pytest", "-m", "not e2e"]
 
 # Imagen final de la API (etapa por defecto al construir sin --target).
 FROM base AS runtime

@@ -82,6 +82,27 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="SENA Certificación", version=APP_VERSION, lifespan=lifespan) # El parámetro lifespan se establece en la función lifespan definida anteriormente el cual inicializa la base de datos al iniciar la aplicación.
+
+
+@app.middleware("http")
+async def serve_fresh_ui_assets(request: Request, call_next):
+    """Evita que el navegador o WebView2 reutilice HTML, JS o CSS antiguos.
+
+    Sin cabeceras de caché, el navegador puede aplicar frescura heurística y
+    ejecutar un ``app.js`` anterior aunque el servidor ya tenga la versión
+    nueva; en ese caso los botones nuevos quedan sin listener. El HTML se
+    sirve con ``no-store`` para que siempre referencie los recursos vigentes y
+    los estáticos usan ``no-cache`` para revalidar contra el ETag.
+    """
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.endswith(".html"):
+        response.headers["Cache-Control"] = "no-store"
+    elif path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static") # Montamos un directorio de archivos estáticos en la ruta /static para servir archivos como imágenes, CSS o JavaScript. 
 
 # Definimos varios modelos de datos usando Pydantic para validar y documentar las solicitudes y respuestas de la API.

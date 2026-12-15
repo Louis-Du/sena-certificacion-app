@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from io import BytesIO
+from pathlib import Path
 
 import pandas as pd
 from fastapi.testclient import TestClient
@@ -18,6 +19,9 @@ HEADERS = [
     "ALMACEN",
 ]
 
+ROOT = Path(__file__).resolve().parents[1]
+ACTAS_FIXTURE = ROOT / "archivos_prueba" / "correctos" / "ACTAS_2026_correcto.xlsx"
+
 HEADERS_CON_FECHAS = [
     "NÚMERO DE DOCUMENTO",
     "NOMBRE",
@@ -31,6 +35,8 @@ HEADERS_CON_FECHAS = [
     "ALMACEN",
     "FECHA DE RECIBIDO (PAZ Y SALVO ALMACEN)",
     "FECHA DE RECIBIDO EN ADMON EDUCATIVA",
+    "FECHA TERMINACIÓN DE FICHA",
+    "FECHA DE EVALUACIÓN",
 ]
 
 
@@ -54,6 +60,42 @@ def _import_actas(
     assert validated.status_code == 200, validated.text
     assert validated.json()["status"] in {"ready", "warning"}, validated.text
     confirmed = client.post(f"/api/imports/{validated.json()['validation_id']}/confirm", json={"accept_missing_complementaria": True})
+    assert confirmed.status_code == 200, confirmed.text
+
+
+def _import_actas_file(client: TestClient, path: Path) -> None:
+    validated = client.post(
+        "/api/files/validate",
+        data={"information_type": "actas_completo"},
+        files={
+            "file": (
+                path.name,
+                path.read_bytes(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert validated.status_code == 200, validated.text
+    body = validated.json()
+    assert body["status"] in {"ready", "warning"}, validated.text
+    resolutions = [
+        {
+            "identification": item["identification"],
+            "requirement_type": item["requirement_type"],
+            "status": item.get("suggested_status") or "Pendiente",
+            "source": "bulk",
+            "conflict_fingerprint": item["fingerprint"],
+        }
+        for item in body["requirement_conflicts"]
+        if not item.get("auto_resolved")
+    ]
+    confirmed = client.post(
+        f"/api/imports/{body['validation_id']}/confirm",
+        json={
+            "accept_missing_complementaria": True,
+            "requirement_conflict_resolutions": resolutions,
+        },
+    )
     assert confirmed.status_code == 200, confirmed.text
 
 
@@ -253,14 +295,17 @@ def test_actas_import_uses_received_dates_for_requirement_history(client: TestCl
 
     assert by_type["biblioteca"]["status"] == "Cumplido"
     assert by_type["biblioteca"]["recorded_at"].startswith("2025-02-28T12:00:00")
+    assert by_type["biblioteca"]["received_date"] == "2025-02-28"
     assert by_type["biblioteca"]["source"] == "import:actas_completo"
     assert by_type["biblioteca"]["note"] == "Fecha de recibido según consolidado"
 
     assert by_type["bienestar"]["status"] == "Cumplido"
     assert by_type["bienestar"]["recorded_at"].startswith("2025-03-03T12:00:00")
+    assert by_type["bienestar"]["received_date"] == "2025-03-03"
 
     assert by_type["almacen"]["status"] == "Cumplido"
     assert by_type["almacen"]["recorded_at"].startswith("2025-03-05T12:00:00")
+    assert by_type["almacen"]["received_date"] == "2025-03-05"
 
     # La fecha administrativa no se convierte en requisito ni en evento.
     assert "fecha_recibido_admon_educativa" not in by_type
@@ -291,7 +336,10 @@ def test_actas_import_without_received_date_does_not_invent_one(client: TestClie
     biblioteca = _history_by_type(_detailed_history(client, learner_id))["biblioteca"]
     assert biblioteca["status"] == "Cumplido"
     assert biblioteca["note"] is None
-    # Se conserva la marca de la importacion; no se fabrica una fecha recibida.
+    # No hay fecha de negocio: la interfaz mostrará "Sin dato" sin usar la
+    # marca de importación como sustituto.
+    assert biblioteca["received_date"] is None
+    # Se conserva la marca de la importacion solo para auditoría.
     assert biblioteca["recorded_at"].startswith(
         datetime.now(timezone.utc).date().isoformat()
     )
@@ -329,6 +377,7 @@ def test_actas_import_date_without_mark_does_not_mark_fulfilled(client: TestClie
     ]
     assert [item["status"] for item in almacen_events] == ["Sin información"]
     assert not almacen_events[0]["recorded_at"].startswith("2025-02-28")
+    assert almacen_events[0]["received_date"] is None
     assert almacen_events[0]["note"] is None
 
 
@@ -358,3 +407,52 @@ def test_reimport_with_received_dates_does_not_duplicate_history(client: TestCli
     ]
     assert len(biblioteca_events) == 1
     assert biblioteca_events[0]["recorded_at"].startswith("2025-02-28T12:00:00")
+    assert biblioteca_events[0]["received_date"] == "2025-02-28"
+
+
+def test_actas_import_maps_tracking_dates_from_2026_columns(client: TestClient):
+    """Terminación de ficha, evaluación y recibido administrativo salen del Excel."""
+    row = {
+        "NÚMERO DE DOCUMENTO": "79889418",
+        "NOMBRE": "FECHAS SEGUIMIENTO",
+        "FICHA": "2374477",
+        "PROGRAMA": "ADSI",
+        "ESTADO": "PENDIENTE",
+        "FECHA DE RECIBIDO EN ADMON EDUCATIVA": "26/02/2025",
+        "FECHA TERMINACIÓN DE FICHA": "30/06/2026",
+        "FECHA DE EVALUACIÓN": pd.Timestamp("2026-07-15"),
+    }
+    _import_actas(client, [row], columns=HEADERS_CON_FECHAS)
+    learner_id = client.get("/api/learners").json()["items"][0]["id"]
+
+    detail = client.get(f"/api/learners/{learner_id}").json()
+
+    assert detail["basic_info"]["administrative_receipt_date"] == "2025-02-26"
+    assert detail["basic_info"]["termination_date"] == "2026-06-30"
+    assert detail["basic_info"]["evaluation_date"] == "2026-07-15"
+    assert detail["dates"]["termination_date"] == "2026-06-30"
+    assert detail["dates"]["evaluation_date"] == "2026-07-15"
+    # Las fechas de seguimiento no se convierten en requisitos del historial.
+    history_types = {
+        item["requirement_type"] for item in detail["requirement_history"]
+    }
+    assert "fecha terminacion de ficha" not in history_types
+    assert "fecha de evaluacion" not in history_types
+
+
+def test_real_actas_2026_fixture_maps_all_available_dates(client: TestClient):
+    """Caso real del archivo de prueba: seguimiento y recibido de paz y salvos."""
+    _import_actas_file(client, ACTAS_FIXTURE)
+    learners = {
+        item["identification"]: item["id"]
+        for item in client.get("/api/learners").json()["items"]
+    }
+    detail = client.get(f"/api/learners/{learners['79889414']}").json()
+
+    assert detail["basic_info"]["administrative_receipt_date"] == "2025-02-26"
+    assert detail["basic_info"]["termination_date"] == "2023-08-02"
+    assert detail["basic_info"]["evaluation_date"] == "2025-02-17"
+
+    by_type = _history_by_type(detail["requirement_history"])
+    assert by_type["biblioteca"]["received_date"] == "2025-02-28"
+    assert by_type["bienestar"]["received_date"] == "2025-03-03"

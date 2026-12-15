@@ -263,6 +263,13 @@ def _upgrade_sqlite_schema(bind: Engine | None = None) -> None:
             "ALTER TABLE learners ADD COLUMN termination_date DATE",
             learner_columns,
         ),
+        # Fecha de evaluación de la etapa productiva (ACTAS 2026). Dato de
+        # seguimiento del expediente, no un requisito de la matriz.
+        "evaluation_date": (
+            "evaluation_date",
+            "ALTER TABLE learners ADD COLUMN evaluation_date DATE",
+            learner_columns,
+        ),
         "start_date": (
             "start_date",
             "ALTER TABLE learners ADD COLUMN start_date DATE",
@@ -330,11 +337,31 @@ def _upgrade_sqlite_schema(bind: Engine | None = None) -> None:
             "ALTER TABLE requirement_status_history ADD COLUMN conflict_fingerprint VARCHAR(40)",
             requirement_history_columns,
         ),
+        # Fecha de negocio del requisito (recibido según ACTAS 2026). Se separa
+        # de ``recorded_at`` para no confundir la fecha de importación con la
+        # fecha real de recibido del paz y salvo.
+        "received_date": (
+            "received_date",
+            "ALTER TABLE requirement_status_history ADD COLUMN received_date DATE",
+            requirement_history_columns,
+        ),
     }
     with target.begin() as connection:
         for column, (_, statement, existing_columns) in migrations.items():
             if existing_columns and column not in existing_columns:
                 connection.execute(text(statement))
+        # Bases anteriores guardaban la fecha de recibido dentro de
+        # ``recorded_at`` con una nota estable. Se recupera como fecha de negocio
+        # sin tocar la marca de importación. Solo aplica si la tabla ya existía
+        # (esquemas muy antiguos pueden no tener historial de requisitos).
+        if {"recorded_at", "note"} <= requirement_history_columns:
+            connection.execute(
+                text(
+                    "UPDATE requirement_status_history SET received_date = DATE(recorded_at) "
+                    "WHERE received_date IS NULL "
+                    "AND note = 'Fecha de recibido según consolidado'"
+                )
+            )
         _migrate_informe_gestion_anexos(connection, inspector, anexos_columns)
         # Backfill para bases creadas antes de ``source_type``: el historial
         # guardaba la etiqueta visible del tipo ACTAS completo.

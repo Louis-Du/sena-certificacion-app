@@ -78,6 +78,8 @@ def test_prepare_learner_row_supports_real_df14a_columns():
         "email": None,
         "phone": None,
         "administrative_receipt_date": None,
+        "termination_date": None,
+        "evaluation_date": None,
         "tracking_notes": None,
     }
 
@@ -416,7 +418,11 @@ def test_learner_detail_exposes_dates_and_empty_acts_for_learner_without_associa
     body = client.get(f"/api/learners/{learner_id}").json()
 
     assert body["acts"] == []
-    assert body["dates"] == {"start_date": "2026-01-15", "termination_date": "2026-12-20"}
+    assert body["dates"] == {
+        "start_date": "2026-01-15",
+        "termination_date": "2026-12-20",
+        "evaluation_date": None,
+    }
 
 
 def test_learner_detail_history_is_always_empty_even_with_imports(client: TestClient):

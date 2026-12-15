@@ -884,7 +884,12 @@ _CAMPOS_ACTAS: dict[str, tuple[str, ...]] = {
     "estado": ("estado",),
     "mes de certificacion": ("mes de certificacion",),
     "motivo de no certificacion": ("motivo de no certificacion", "motivo"),
+    # Fechas de seguimiento del expediente (no son requisitos de la matriz).
     "fecha de evaluacion": ("fecha de evaluacion",),
+    "fecha terminacion de ficha": (
+        "fecha terminacion de ficha",
+        "fecha de terminacion de ficha",
+    ),
     "correo": ("correo",),
     # Seguimiento de certificacion (datos de contacto del instructor).
     "instructor": ("instructor de seguimiento", "instructor"),
@@ -955,6 +960,8 @@ _DATE_FIELDS = {
     "fecha_recibido_bienestar",
     "fecha_recibido_almacen",
     "fecha_recibido_admon_educativa",
+    "fecha terminacion de ficha",
+    "fecha de evaluacion",
 }
 
 

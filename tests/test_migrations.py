@@ -94,6 +94,55 @@ def test_migration_adds_missing_columns_to_import_history(tmp_path):
     assert row[2] == 5
 
 
+OLD_LEARNERS_SCHEMA = """
+CREATE TABLE learners (
+    id INTEGER PRIMARY KEY,
+    identification VARCHAR(50),
+    name VARCHAR(200)
+)
+"""
+
+OLD_HISTORY_SCHEMA = """
+CREATE TABLE requirement_status_history (
+    id INTEGER PRIMARY KEY,
+    learner_id INTEGER NOT NULL,
+    requirement_type VARCHAR(100) NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    recorded_at DATETIME,
+    source VARCHAR(100),
+    note TEXT
+)
+"""
+
+
+def test_migration_adds_business_dates_and_backfills_received_date(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'old_dates.db'}")
+    with engine.begin() as connection:
+        connection.execute(text(OLD_IMPORT_HISTORY_SCHEMA))
+        connection.execute(text(OLD_REQUIREMENTS_SCHEMA))
+        connection.execute(text(OLD_LEARNERS_SCHEMA))
+        connection.execute(text(OLD_HISTORY_SCHEMA))
+        connection.execute(
+            text(
+                "INSERT INTO requirement_status_history "
+                "(learner_id, requirement_type, status, recorded_at, source, note) "
+                "VALUES (1, 'biblioteca', 'Cumplido', "
+                "'2025-02-28 12:00:00.000000', 'import:actas_completo', "
+                "'Fecha de recibido según consolidado')"
+            )
+        )
+
+    _upgrade_sqlite_schema(engine)
+
+    assert "evaluation_date" in _columns(engine, "learners")
+    assert "received_date" in _columns(engine, "requirement_status_history")
+    with engine.begin() as connection:
+        received = connection.execute(
+            text("SELECT received_date FROM requirement_status_history")
+        ).scalar()
+    assert received == "2025-02-28"
+
+
 def test_migration_adds_requirement_type_to_requirements(tmp_path):
     engine = _old_schema_engine(tmp_path)
     with engine.begin() as connection:

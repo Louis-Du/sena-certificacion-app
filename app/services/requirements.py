@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from sqlalchemy import func, select
@@ -22,6 +22,10 @@ REQUIREMENT_TYPES = {
     "certificado_empresa": "Certificado de la empresa",
 }
 REQUIREMENT_STATUSES = {"Pendiente", "Cumplido", "No aplica", "Sin información"}
+
+# Nota estable para reconocer un evento fechado con la fecha de recibido real
+# del consolidado (no con la marca de tiempo del import).
+RECEIVED_DATE_NOTE = "Fecha de recibido según consolidado"
 
 
 def list_requirements(session: Session, learner_id: int) -> list[dict[str, Any]] | None:
@@ -123,6 +127,7 @@ def upsert_requirement_status(
     observations: str | None = None,
     source: str = "import",
     recorded_at: datetime | None = None,
+    received_date: date | None = None,
     note: str | None = None,
     force_history: bool = False,
     dedupe_history: bool = False,
@@ -164,6 +169,7 @@ def upsert_requirement_status(
             status=status,
             source=source,
             recorded_at=recorded_at,
+            received_date=received_date,
             note=note,
             dedupe=dedupe_history,
             decision_source=decision_source,
@@ -181,6 +187,7 @@ def upsert_requirement_status(
             status=status,
             source=source,
             recorded_at=recorded_at,
+            received_date=received_date,
             note=note,
             dedupe=dedupe_history,
             decision_source=decision_source,
@@ -194,6 +201,7 @@ def upsert_requirement_status(
             status=status,
             source=source,
             recorded_at=recorded_at,
+            received_date=received_date,
             note=note,
             dedupe=dedupe_history,
             decision_source=decision_source,
@@ -212,6 +220,7 @@ def _record_requirement_status_change(
     status: str,
     source: str,
     recorded_at: datetime | None = None,
+    received_date: date | None = None,
     note: str | None = None,
     dedupe: bool = False,
     decision_source: str | None = None,
@@ -248,6 +257,7 @@ def _record_requirement_status_change(
             requirement_type=requirement_type,
             status=status,
             recorded_at=recorded_at,
+            received_date=received_date,
             source=source,
             note=note,
             decision_source=decision_source,
@@ -261,9 +271,11 @@ def list_requirement_history(
 ) -> list[dict[str, Any]] | None:
     """Historial RF-19 del aprendiz, ordenado del evento más reciente al más antiguo.
 
-    ``recorded_at`` es la fecha real de recibido cuando el consolidado la trae
-    para un requisito cumplido; en los demás casos es el momento de confirmación
-    del import o del guardado manual. Nunca se inventa una fecha de recibido.
+    ``received_date`` es la fecha de negocio en que ACTAS 2026 registra el
+    recibido del requisito. Si el consolidado no la trae, queda en ``None`` y la
+    interfaz muestra "Sin dato". ``recorded_at`` se conserva solo como marca de
+    tiempo de auditoría (import o edición manual) y nunca se usa como fecha de
+    recibido.
     """
     if session.get(Learner, learner_id) is None:
         return None
@@ -290,6 +302,19 @@ def list_requirement_history(
                 event.recorded_at.replace(tzinfo=timezone.utc).isoformat()
                 if event.recorded_at is not None and event.recorded_at.tzinfo is None
                 else (event.recorded_at.isoformat() if event.recorded_at else None)
+            ),
+            # Fecha de recibido real del documento. Para bases antiguas que
+            # guardaron la fecha en recorded_at con la nota estable, se recupera
+            # aquí; nunca se usa la marca de importación de otros eventos.
+            "received_date": (
+                event.received_date.isoformat()
+                if event.received_date is not None
+                else (
+                    event.recorded_at.date().isoformat()
+                    if event.note == RECEIVED_DATE_NOTE
+                    and event.recorded_at is not None
+                    else None
+                )
             ),
             "source": event.source,
             "note": event.note,

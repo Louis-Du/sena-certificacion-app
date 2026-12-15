@@ -287,6 +287,18 @@ def learner_result(
             if learner.administrative_receipt_date
             else None
         ),
+        # Fechas de negocio del expediente (ACTAS 2026). Se exponen también en
+        # ``dates`` para conservar el contrato existente del detalle.
+        "termination_date": (
+            learner.termination_date.isoformat()
+            if learner.termination_date
+            else None
+        ),
+        "evaluation_date": (
+            learner.evaluation_date.isoformat()
+            if learner.evaluation_date
+            else None
+        ),
         # Procedencia: archivo(s)/hoja(s) que alimentaron al aprendiz.
         "data_sources": parse_sources(learner.data_sources),
         # Conteo real de requisitos en Pendiente (0 si no tiene ninguno).
@@ -382,6 +394,9 @@ def get_learner_detail(session: Session, learner_id: int) -> dict[str, Any] | No
             "start_date": learner.start_date.isoformat() if learner.start_date else None,
             "termination_date": learner.termination_date.isoformat()
             if learner.termination_date
+            else None,
+            "evaluation_date": learner.evaluation_date.isoformat()
+            if learner.evaluation_date
             else None,
         },
     }
@@ -626,6 +641,18 @@ def _prepare_learner_row(record: dict[str, Any]) -> dict[str, Any] | None:
     instructor = _first_value(normalized, "instructor de seguimiento", "instructor")
     phone = _first_value(normalized, "telefono", "celular")
     administrative_receipt_date = _parse_administrative_receipt_date(normalized)
+    # Fechas de seguimiento del expediente. Si la columna no existe o la celda
+    # está vacía quedan en None; nunca se rellenan con la fecha de importación.
+    termination_date = _parse_optional_date(
+        normalized,
+        "fecha terminacion de ficha",
+        "fecha de terminacion de ficha",
+    )
+    evaluation_date = _parse_optional_date(
+        normalized,
+        "fecha de evaluacion",
+        "fecha evaluacion",
+    )
     notes_parts = [p for p in (email, f"Acta: {act_number}" if act_number else None) if p]
     tracking_notes = "; ".join(notes_parts) if notes_parts else _first_value(
         normalized, "observaciones", "novedades", "seguimiento"
@@ -648,6 +675,8 @@ def _prepare_learner_row(record: dict[str, Any]) -> dict[str, Any] | None:
         "email": email,
         "phone": phone,
         "administrative_receipt_date": administrative_receipt_date,
+        "termination_date": termination_date,
+        "evaluation_date": evaluation_date,
         "tracking_notes": tracking_notes,
     }
 
@@ -661,6 +690,20 @@ def _parse_administrative_receipt_date(normalized: dict[str, Any]) -> date | Non
         "fecha de recibido admon educativa",
         "fecha de recibido en administracion educativa",
     )
+    if not raw:
+        return None
+    iso_date = parse_date_value(raw)
+    if not iso_date:
+        return None
+    try:
+        return date.fromisoformat(iso_date)
+    except ValueError:
+        return None
+
+
+def _parse_optional_date(normalized: dict[str, Any], *candidates: str) -> date | None:
+    """Fecha ISO de una columna opcional, o ``None`` si no viene o es inválida."""
+    raw = _first_value(normalized, *candidates)
     if not raw:
         return None
     iso_date = parse_date_value(raw)

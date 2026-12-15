@@ -1,6 +1,7 @@
 import os
 from collections.abc import Generator
 from io import BytesIO
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -10,6 +11,19 @@ from sqlalchemy.orm import sessionmaker
 
 # Must run before any `app` import so tests never open data/sena_certificacion.db.
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
+E2E_DIR = Path(__file__).resolve().parent / "e2e"
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Marca como `e2e` las pruebas de tests/e2e.
+
+    Sin esta marca, `pytest -m e2e` no selecciona ninguna prueba y la suite
+    E2E parece vacia.
+    """
+    for item in items:
+        if E2E_DIR in Path(str(item.path)).resolve().parents:
+            item.add_marker(pytest.mark.e2e)
 
 
 @pytest.fixture(autouse=True)
