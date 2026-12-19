@@ -799,8 +799,8 @@ def test_docx_incluye_estrategias_guardadas(
 def test_generar_docx_lee_estrategias_desde_persistencia(client):
     """Cubre el bug: Exportar no depende del estado de sesión de la UI.
 
-    Se guarda por servicio, sin GET ni pestaña Estrategias, y se piden ambas
-    rutas DOCX (la de la pestaña Exportar y la del modal de informes).
+    Se guarda por servicio, sin GET ni pestaña Estrategias, y se pide la ruta
+    DOCX de la pestaña Exportar del informe de gestión.
     """
     with client.session_factory() as session:
         _seed_periodo(session)
@@ -808,26 +808,15 @@ def test_generar_docx_lee_estrategias_desde_persistencia(client):
             session, anio=2026, trimestre="T3", secciones=MARCADORES_T3
         )
 
-    word = client.get(
+    response = client.get(
         "/api/informes/word",
         params={"anio": 2026, "trimestre": "T3", "modo": "acumulado"},
     )
-    export = client.get(
-        "/api/informes/export",
-        params={
-            "type": "consolidado",
-            "format": "docx",
-            "anio": 2026,
-            "trimestre": "T3",
-            "modo": "acumulado",
-        },
-    )
 
-    for response in (word, export):
-        assert response.status_code == 200, response.text
-        texto = _texto_docx(response.content)
-        for marcador in MARCADORES_T3.values():
-            assert texto.count(marcador) == 1, marcador
+    assert response.status_code == 200, response.text
+    texto = _texto_docx(response.content)
+    for marcador in MARCADORES_T3.values():
+        assert texto.count(marcador) == 1, marcador
 
 
 def test_docx_mismo_periodo_es_idempotente_y_el_modo_no_duplica_textos(client):
@@ -1146,7 +1135,11 @@ def test_ui_incluye_navegacion_y_pantalla_de_informe_gestion():
     assert 'id="informe-panel-anexos"' in index
     assert 'id="informe-panel-exportar"' in index
     assert index.count("data-estrategia-seccion=") == 6
-    assert 'id="report-open-estrategias"' in index
+    # La exportación general desde Indicadores fue retirada; solo permanece la
+    # pestaña Exportar del informe de gestión.
+    assert 'id="report-open-estrategias"' not in index
+    assert 'id="export-report-button"' not in index
+    assert 'id="report-modal"' not in index
     # La vista nueva debe sobrevivir al router y cargar sus datos.
     assert '"informe-gestion"' in app_js
     assert "/api/informes/estrategias" in ui_js

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SENA Certificación</title>
   <link rel="icon" href="/static/icon.png">
-  <link href="/static/styles.css?v=20261210-v25" rel="stylesheet">
+  <link href="/static/styles.css?v=20261218-v26" rel="stylesheet">
 </head>
 
 <body>
@@ -296,7 +296,6 @@
             <p class="subtitle">Resumen, certificaciones y detalle por pestañas · Enero – Septiembre 2026</p>
           </div>
           <div class="topbar-actions">
-            <button id="export-report-button" class="primary-button report-export-button" type="button">Exportar informe</button>
             <button id="refresh-indicadores" class="primary-button refresh-button" type="button">Actualizar</button>
           </div>
         </header>
@@ -1050,54 +1049,6 @@
       </div>
     </div>
   </div>
-  <div id="report-modal" class="modal-root" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="report-modal-title">
-    <div class="modal-backdrop" data-close-report-modal></div>
-    <div class="modal-dialog report-dialog" tabindex="-1">
-      <button id="report-modal-close" class="modal-close" type="button" aria-label="Cerrar generación de informe">×</button>
-      <div class="report-modal-header">
-        <span class="report-modal-icon" aria-hidden="true">▤</span>
-        <div>
-          <p class="eyebrow">Informes y exportaciones</p>
-          <h2 id="report-modal-title">¿Qué informe deseas generar?</h2>
-          <p>Selecciona el alcance y el formato disponible para preparar un documento consistente con los indicadores.</p>
-        </div>
-      </div>
-      <div class="report-options" role="radiogroup" aria-label="Tipo de informe" id="report-type-options"></div>
-      <p id="report-type-description" class="report-modal-feedback" style="margin-top:12px;"></p>
-      <div class="report-settings">
-        <label>Trimestre
-          <select id="report-quarter">
-            <option value="T1">Trimestre I 2026</option>
-            <option value="T2">Trimestre II 2026</option>
-            <option value="T3" selected>Trimestre III 2026</option>
-            <option value="T4">Trimestre IV 2026</option>
-          </select>
-        </label>
-        <label>Periodo
-          <select id="report-mode">
-            <option value="acumulado" selected>Acumulado hasta el trimestre</option>
-            <option value="solo_trimestre">Solo el trimestre</option>
-          </select>
-        </label>
-        <label>Alcance
-          <select id="report-scope"></select>
-        </label>
-        <label>Detalle
-          <select id="report-detail"></select>
-        </label>
-        <label>Formato
-          <select id="report-format"></select>
-        </label>
-      </div>
-      <button id="report-open-estrategias" class="cancel-button report-open-estrategias" type="button" hidden>✎ Editar estrategias del periodo</button>
-      <p id="report-modal-status" class="report-modal-feedback" role="status"></p>
-      <p id="report-modal-feedback" class="report-modal-feedback" role="status"></p>
-      <div class="report-modal-actions">
-        <button id="report-modal-cancel" class="cancel-button" type="button">Cancelar</button>
-        <button id="report-generate-button" class="primary-button" type="button">Generar informe</button>
-      </div>
-    </div>
-  </div>
   <div id="update-modal" class="modal-root update-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="update-modal-title">
     <div class="modal-backdrop" data-close-update-modal></div>
     <div class="modal-dialog update-dialog" tabindex="-1">
@@ -1220,7 +1171,7 @@
   <script src="/static/auth-guard.js?v=20261218-v1"></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <script src="/static/app.js?v=20261210-v25"></script>
-  <script src="/static/ui-enhancements.js?v=20261117-v14"></script>
+  <script src="/static/ui-enhancements.js?v=20261218-v15"></script>
   <script src="/static/updates.js?v=20261117-v1"></script>
   <script>
     fetch("/api/version").then(function (r) { return r.json(); }).then(function (d) {

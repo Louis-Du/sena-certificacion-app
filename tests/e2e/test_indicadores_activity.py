@@ -44,13 +44,8 @@ def test_certificados_por_mes_usa_la_fuente_del_consolidado(page, app_url):
     _importar_actas(page, app_url)
     _abrir_indicadores(page)
 
-    page.get_by_role("button", name="Exportar informe").click()
-    page.wait_for_selector("#report-modal.is-open")
-    assert page.get_by_text("Informe consolidado de certificación").is_visible()
-    assert page.get_by_text("PDF · XLSX · DOCX").first.is_visible()
-    assert page.get_by_role("button", name="Generar informe").is_visible()
-    page.get_by_role("button", name="Cancelar").last.click()
-    page.wait_for_selector("#report-modal[aria-hidden='true']", state="attached")
+    assert page.locator("#export-report-button").count() == 0
+    assert page.locator("#report-modal").count() == 0
     assert page.locator("#activity-tab-heatmap").count() == 0
     assert page.locator("#activity-tab-chart").count() == 0
     assert page.locator("#activity-tab-certificados").count() == 0
