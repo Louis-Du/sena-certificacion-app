@@ -114,23 +114,6 @@ const learnerExtra = document.querySelector("#learner-extra");
 const viewLinks = document.querySelectorAll("[data-view]");
 const views = document.querySelectorAll(".app-view");
 const maxFileSize = 20 * 1024 * 1024;
-const actForm = document.querySelector("#act-form");
-const actList = document.querySelector("#acts-list");
-const actSearch = document.querySelector("#act-search");
-const actNumberFilter = document.querySelector("#act-number-filter");
-const actDateFrom = document.querySelector("#act-date-from");
-const actDateTo = document.querySelector("#act-date-to");
-const actStatusFilter = document.querySelector("#act-status-filter");
-const actSummary = document.querySelector("#acts-summary");
-const actFeedback = document.querySelector("#act-form-feedback");
-const actDetail = document.querySelector("#act-detail");
-const actDetailContent = document.querySelector("#act-detail-content");
-const actDetailTitle = document.querySelector("#act-detail-title");
-const actDetailFeedback = document.querySelector("#act-detail-feedback");
-const actBasicInfo = document.querySelector("#act-basic-info");
-const actLearners = document.querySelector("#act-learners");
-const actLearnerForm = document.querySelector("#act-learner-form");
-let currentActId = null;
 
 const conflictBanner = document.querySelector("#global-conflict-banner");
 const conflictBannerText = document.querySelector("#global-conflict-text");
@@ -151,7 +134,7 @@ let nativeNotificationFingerprint = null;
 let conflictConfirmBypass = false;
 let conflictResolutionLoading = false;
 // Ultima importacion observada del worker de Google Sheets. Cuando cambia, las
-// vistas abiertas (aprendices, detalle, actas e indicadores) se recargan solas:
+// vistas abiertas (aprendices, detalle e indicadores) se recargan solas:
 // el escaneo de fondo importa cada minuto, pero sin esta senal la pantalla
 // seguia mostrando el estado anterior hasta pulsar "Actualizar".
 let sheetsLastImportAt = null;
@@ -196,7 +179,7 @@ const requirementGroupOpenState = new Map();
 let lastConflictSummary = null;
 
 const importSuccessViews = {
-  acta: { view: "actas", label: "Ver actas" },
+  acta: { view: "aprendices", label: "Ver aprendices" },
   actas_completo: { view: "aprendices", label: "Ver aprendices" },
   df14a: { view: "aprendices", label: "Ver aprendices" },
   requisitos: { view: "aprendices", label: "Ver aprendices" },
@@ -2576,14 +2559,13 @@ function requirementSourceLabel(source) {
   return source || "Origen no registrado";
 }
 
-function formatRequirementHistoryDate(value) {
-  if (!value) return "Sin fecha";
-  // recorded_at se guarda en UTC. Si la API entrega una fecha sin zona horaria,
-  // se interpreta como UTC para evitar el desfase de 5 horas de Colombia.
-  const normalized = /(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
-  const date = new Date(normalized);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" });
+function formatBusinessDate(value) {
+  // Fechas de negocio (recibido, terminación, evaluación) llegan como ISO sin
+  // hora. Se muestran con el mismo criterio en todo el detalle y nunca se
+  // sustituyen por la marca de tiempo de importación.
+  if (!value) return "Sin dato";
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value));
+  return match ? match[1] : String(value);
 }
 
 function requirementStatusChipVariant(status) {
@@ -2608,7 +2590,7 @@ function renderRequirementHistory(items) {
   const header = document.createElement("div");
   header.className = "requirement-history-header";
   header.setAttribute("aria-hidden", "true");
-  ["Fecha", "Requisito", "Origen", "Estado"].forEach((title) => {
+  ["Recibido", "Requisito", "Origen", "Estado"].forEach((title) => {
     const cell = document.createElement("span");
     cell.textContent = title;
     header.appendChild(cell);
@@ -2619,10 +2601,14 @@ function renderRequirementHistory(items) {
     const row = document.createElement("div");
     row.className = "requirement-history-row";
 
-    const when = document.createElement("time");
+    // La fecha principal es la de recibido real (ACTAS 2026). La marca de
+    // importación (recorded_at) no se usa como sustituto: si no hay dato, se
+    // muestra "Sin dato".
+    const receivedDate = event.received_date || "";
+    const when = document.createElement(receivedDate ? "time" : "span");
     when.className = "requirement-history-date";
-    when.dateTime = event.recorded_at || "";
-    when.textContent = formatRequirementHistoryDate(event.recorded_at);
+    if (receivedDate) when.dateTime = receivedDate;
+    when.textContent = formatBusinessDate(receivedDate);
 
     const req = document.createElement("span");
     req.className = "requirement-history-req";
@@ -2654,7 +2640,7 @@ function fillDetailList(container, entries) {
     const term = document.createElement("dt");
     term.textContent = label;
     const description = document.createElement("dd");
-    description.textContent = value || "No disponible";
+    description.textContent = value || "Sin dato";
     container.append(term, description);
   });
 }
@@ -2682,17 +2668,25 @@ async function loadLearnerDetail(learnerId) {
       ["Nivel de formación", info.training_type],
       ["Estado", info.certification_status],
     ]);
-    // Seguimiento de certificacion: el motivo (PENDIENTES) y los datos de
-    // contacto solo se muestran si el archivo los aporto; no se rellenan.
+    // Seguimiento de certificacion: los campos de ACTAS 2026 se muestran en
+    // orden y con "Sin dato" cuando el archivo no los trae. El motivo y el
+    // teléfono se conservan al final solo cuando existen.
+    const dates = result.dates || {};
     const trackingEntries = [
-      ["Motivo de no certificación", info.non_certification_reason],
       ["Instructor de seguimiento", info.instructor],
       ["N° de acta", info.act_number],
       ["Correo", info.email],
-      ["Teléfono", info.phone],
       ["Mes de certificación", info.certification_month],
-      ["Recibido en admon. educativa", info.administrative_receipt_date],
-    ].filter(([, value]) => value);
+      ["Recibido en admon. educativa", formatBusinessDate(info.administrative_receipt_date)],
+      ["Terminación de ficha", formatBusinessDate(info.termination_date || dates.termination_date)],
+      ["Fecha de evaluación", formatBusinessDate(info.evaluation_date || dates.evaluation_date)],
+    ];
+    if (info.non_certification_reason) {
+      trackingEntries.push(["Motivo de no certificación", info.non_certification_reason]);
+    }
+    if (info.phone) {
+      trackingEntries.push(["Teléfono", info.phone]);
+    }
     learnerTrackingSection.hidden = trackingEntries.length === 0;
     if (trackingEntries.length) {
       fillDetailList(learnerTracking, trackingEntries);
@@ -2706,11 +2700,11 @@ async function loadLearnerDetail(learnerId) {
     ]);
     renderRequirementsPanel(result.requirements);
     renderRequirementHistory(result.requirement_history);
-    const dates = result.dates || {};
+    // La terminación de ficha ya se muestra en Seguimiento; aquí solo queda el
+    // inicio de ficha para no duplicar el dato.
     const extraEntries = [
-      ["Inicio de ficha", dates.start_date],
-      ["Terminación de ficha", dates.termination_date],
-    ].filter(([, value]) => value);
+      ["Inicio de ficha", formatBusinessDate(dates.start_date)],
+    ].filter(([, value]) => value !== "Sin dato");
     learnerMoreData.hidden = extraEntries.length === 0;
     if (extraEntries.length) {
       fillDetailList(learnerExtra, extraEntries);
@@ -2882,7 +2876,7 @@ function replaceLocationHash(hash) {
 }
 
 function showView(viewName, updateHash = true) {
-  const target = ["aprendices", "actas", "indicadores", "informe-gestion"].includes(viewName)
+  const target = ["aprendices", "indicadores", "informe-gestion"].includes(viewName)
     ? viewName
     : "carga";
   views.forEach((view) => {
@@ -2891,7 +2885,6 @@ function showView(viewName, updateHash = true) {
   viewLinks.forEach((link) => link.classList.toggle("active", link.dataset.view === target));
   if (updateHash) replaceLocationHash(`#${target}`);
   if (target === "aprendices") loadLearners();
-  if (target === "actas") loadActs();
   if (target === "indicadores") loadIndicadores();
   window.dispatchEvent(new CustomEvent("sena:view-changed", { detail: { view: target } }));
 }
@@ -3253,29 +3246,24 @@ function textoAuditoriaCausas(data) {
 
 // ---------------------------------------------------------------------------
 // Actas del periodo: columnas condicionales.
-// La hoja CERTIFICADOS solo trae el numero de acta; si el modulo Actas tiene el
-// acta registrada se completan fecha/tipo y se ofrece enlace al detalle. Si no
-// hay dato para toda una columna, se oculta en lugar de mostrar "No disponible"
-// en todas las filas.
+// La hoja CERTIFICADOS solo trae el numero de acta; si el acta esta registrada
+// localmente se completan fecha/tipo. Si no hay dato para toda una columna, se
+// oculta en lugar de mostrar "No disponible" en todas las filas.
 // ---------------------------------------------------------------------------
 function renderActasIndicadores(data, tabla, resumen, nota) {
   const actas = Array.isArray(data.ultimas_actas) ? data.ultimas_actas : [];
   const thFecha = document.querySelector("#indicadores-actas-date-th");
   const thTipo = document.querySelector("#indicadores-actas-type-th");
-  const thDetalle = document.querySelector("#indicadores-actas-link-th");
   if (!tabla) return;
 
   const hayFilas = actas.length > 0;
   const conFecha = actas.some((acta) => Boolean(acta.act_date));
   const conTipo = actas.some((acta) => Boolean(acta.act_type));
-  const conDetalle = actas.some((acta) => acta.act_id !== null && acta.act_id !== undefined);
   const ocultarFecha = !hayFilas || !conFecha;
   const ocultarTipo = !hayFilas || !conTipo;
-  const ocultarDetalle = !hayFilas || !conDetalle;
 
   if (thFecha) thFecha.hidden = ocultarFecha;
   if (thTipo) thTipo.hidden = ocultarTipo;
-  if (thDetalle) thDetalle.hidden = ocultarDetalle;
 
   if (resumen) {
     const totalAprendices = actas.reduce((acumulado, acta) => acumulado + (Number(acta.aprendices_count) || 0), 0);
@@ -3292,7 +3280,6 @@ function renderActasIndicadores(data, tabla, resumen, nota) {
       if (ocultarFecha) avisos.push("La fecha no viene en el consolidado; se oculta la columna.");
       if (ocultarTipo) avisos.push("El tipo no viene en el consolidado; se oculta la columna.");
     }
-    if (conDetalle) avisos.push("Las actas registradas en el módulo Actas incluyen enlace a su detalle.");
     nota.innerHTML = avisos.join(" ");
     nota.hidden = !avisos.length;
   }
@@ -3308,24 +3295,8 @@ function renderActasIndicadores(data, tabla, resumen, nota) {
     if (!ocultarFecha) celdas.push(`<td>${acta.act_date || "No disponible"}</td>`);
     if (!ocultarTipo) celdas.push(`<td>${acta.act_type || "No disponible"}</td>`);
     celdas.push(`<td style="color:var(--green-dark);font-weight:700">${formatNumeroIndicador(acta.aprendices_count)} asociados</td>`);
-    if (!ocultarDetalle) {
-      celdas.push(
-        acta.act_id !== null && acta.act_id !== undefined
-          ? `<td><button class="act-link-button" type="button" data-act-id="${acta.act_id}" aria-label="Ver detalle del acta ${acta.number}">Ver</button></td>`
-          : "<td>—</td>"
-      );
-    }
     return `<tr>${celdas.join("")}</tr>`;
   }).join("");
-
-  tabla.querySelectorAll("button[data-act-id]").forEach((boton) => {
-    boton.addEventListener("click", () => {
-      const id = Number(boton.dataset.actId);
-      if (!Number.isFinite(id)) return;
-      showView("actas");
-      if (typeof loadActDetail === "function") loadActDetail(id);
-    });
-  });
 
   tabla.querySelectorAll("button[data-acta-number]").forEach((boton) => {
     boton.addEventListener("click", () => {
@@ -3484,87 +3455,6 @@ viewLinks.forEach((link) => link.addEventListener("click", (event) => {
 }));
 refreshLearnersButton.addEventListener("click", loadLearners);
 
-function formatActReviewStatus(status) {
-  const labels = {
-    pending: "Pendiente",
-    reviewed: "Revisada",
-    rejected: "Rechazada",
-  };
-  return labels[String(status || "").toLowerCase()] || status || "Sin estado";
-}
-
-function renderActs(items) {
-  actList.replaceChildren();
-  items.forEach((item) => {
-    const row = document.createElement("tr");
-    [item.number || "Sin número", item.act_date || "Sin fecha", item.act_type || "Sin tipo", formatActReviewStatus(item.review_status), item.learners_count].forEach((value) => {
-      const cell = document.createElement("td"); cell.textContent = value; row.appendChild(cell);
-    });
-    const cell = document.createElement("td"), button = document.createElement("button");
-    button.className = "detail-button"; button.type = "button"; button.textContent = "Ver detalle";
-    button.addEventListener("click", () => loadActDetail(item.id)); cell.appendChild(button); row.appendChild(cell); actList.appendChild(row);
-  });
-  if (!items.length) actList.innerHTML = '<tr><td colspan="6">No hay actas registradas.</td></tr>';
-}
-async function loadActs() {
-  try {
-    const params = {
-      search: actSearch.value.trim(),
-      ...(actNumberFilter.value.trim() ? {number: actNumberFilter.value.trim()} : {}),
-      ...(actDateFrom.value ? {date_from: actDateFrom.value} : {}),
-      ...(actDateTo.value ? {date_to: actDateTo.value} : {}),
-      ...(actStatusFilter.value ? {review_status: actStatusFilter.value} : {}),
-    };
-    const result = await readResponse(await fetch(`/api/acts?${new URLSearchParams(params)}`));
-    actSummary.textContent = `${result.items.length} actas registradas`; renderActs(result.items);
-  } catch (error) { actSummary.textContent = error.message; }
-}
-async function loadActDetail(id) {
-  currentActId = id; actDetail.hidden = false; actDetailContent.hidden = true;
-  document.querySelectorAll("#actas-view > .panel").forEach((panel) => { if (panel.id !== "act-detail") panel.hidden = true; });
-  try {
-    const item = await readResponse(await fetch(`/api/acts/${id}`));
-    actDetailTitle.textContent = item.number || "Acta"; actBasicInfo.replaceChildren();
-    [["Número", item.number], ["Fecha", item.act_date], ["Tipo", item.act_type], ["Estado", formatActReviewStatus(item.review_status)], ["Archivo", item.original_file], ["Observaciones", item.observations]].forEach(([label, value]) => {
-      const term = document.createElement("dt"), description = document.createElement("dd"); term.textContent = label; description.textContent = value || "No disponible"; actBasicInfo.append(term, description);
-    });
-    renderActLearners(item.learners); actDetailContent.hidden = false; actDetailFeedback.textContent = "";
-  } catch (error) { actDetailFeedback.textContent = error.message; }
-}
-function renderActLearners(items) {
-  actLearners.replaceChildren();
-  if (!items.length) { actLearners.innerHTML = '<p class="empty-detail">Sin aprendices asociados.</p>'; return; }
-  items.forEach((item) => {
-    const entry = document.createElement("div"); entry.className = "detail-list-item"; entry.textContent = `${item.name} · ${item.identification} · ${item.certification_status || "Sin estado"}`;
-    const button = document.createElement("button"); button.className = "cancel-button"; button.type = "button"; button.textContent = "Desasociar";
-    button.addEventListener("click", async () => {
-      let failure = null;
-      try { await readResponse(await fetch(`/api/acts/${currentActId}/learners/${item.id}`, {method: "DELETE"})); }
-      catch (error) { failure = error.message; }
-      await loadActDetail(currentActId);
-      if (failure) actDetailFeedback.textContent = failure;
-    });
-    entry.appendChild(button); actLearners.appendChild(entry);
-  });
-}
-actForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  try { const result = await readResponse(await fetch("/api/acts", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(Object.fromEntries(new FormData(actForm)))})); actForm.reset(); actFeedback.textContent = `Acta ${result.number} guardada correctamente.`; loadActs(); }
-  catch (error) { actFeedback.textContent = error.message; }
-});
-actLearnerForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  try { const payload = Object.fromEntries(new FormData(actLearnerForm)); payload.learner_id = Number(payload.learner_id); await readResponse(await fetch(`/api/acts/${currentActId}/learners`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)})); actLearnerForm.reset(); loadActDetail(currentActId); }
-  catch (error) { actDetailFeedback.textContent = error.message; }
-});
-document.querySelector("#refresh-acts").addEventListener("click", loadActs);
-actSearch.addEventListener("input", loadActs);
-actNumberFilter.addEventListener("input", loadActs);
-actDateFrom.addEventListener("change", loadActs);
-actDateTo.addEventListener("change", loadActs);
-actStatusFilter.addEventListener("change", loadActs);
-document.querySelector("#back-to-acts").addEventListener("click", () => { document.querySelectorAll("#actas-view > .panel").forEach((panel) => { panel.hidden = false; }); actDetail.hidden = true; });
-
 [...categoryOptions, ...secondaryOptions].forEach((option) => option.addEventListener("click", () => selectOption(option)));
 selectButton.addEventListener("click", (event) => { event.stopPropagation(); fileInput.click(); });
 dropZone.addEventListener("click", () => fileInput.click());
@@ -3700,7 +3590,7 @@ loadHistory();
 loadLearners();
 const initialView = window.location.hash.replace("#", "");
 showView(
-  ["aprendices", "actas", "indicadores", "informe-gestion"].includes(initialView)
+  ["aprendices", "indicadores", "informe-gestion"].includes(initialView)
     ? initialView
     : "carga",
   false,
@@ -4075,11 +3965,6 @@ async function refreshViewsAfterSheetsImport() {
     } else if (viewName === "indicadores") {
       await loadIndicadores();
       window.SenaUI?.loadIndicadoresExtras?.();
-    } else if (viewName === "actas") {
-      await loadActs();
-      if (!actDetail.hidden && currentActId) {
-        await loadActDetail(currentActId);
-      }
     } else {
       await loadHistory();
     }

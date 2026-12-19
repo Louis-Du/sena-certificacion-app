@@ -2251,7 +2251,7 @@ body.has-conflict-banner .sidebar {
   font-size: var(--text-sm);
 }
 
-/* Solo el listado de aprendices necesita este ancho minimo: la tabla de actas
+/* Solo el listado de aprendices necesita este ancho minimo: otras tablas
    comparte .learners-data y no debe forzar scroll horizontal innecesario. */
 .learners-list-table {
   min-width: 1120px;
@@ -3313,29 +3313,6 @@ body.has-conflict-banner .sidebar {
   font-weight: 500;
 }
 
-.act-link-button {
-  border: 1px solid var(--line-strong);
-  background: #fff;
-  color: var(--accent);
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 4px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-}
-
-.act-link-button:hover {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.act-link-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .indicadores-main-split {
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
@@ -3604,7 +3581,7 @@ body.has-conflict-banner .sidebar {
   box-shadow: var(--shadow-sm);
 }
 
-/* Tabla de aprendices y actas */
+/* Tabla de aprendices */
 .learners-frame {
   overflow: hidden;
 }
@@ -3951,69 +3928,7 @@ body.has-conflict-banner .sidebar {
   font-size: var(--text-xs);
 }
 
-/* Actas */
-.act-form {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  align-items: end;
-}
-
-.act-form label,
-.act-inline-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.act-form input,
-.act-form select,
-.act-form textarea,
-.act-inline-form input {
-  width: 100%;
-  padding: 11px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--ink);
-  font-size: var(--text-sm);
-}
-
-.act-form input:focus,
-.act-form select:focus,
-.act-form textarea:focus,
-.act-inline-form input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
-}
-
-.act-form .act-wide {
-  grid-column: 1 / -1;
-}
-
-.act-form .primary-button {
-  justify-self: start;
-}
-
-.act-inline-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: end;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.act-inline-form label {
-  flex: 1 1 180px;
-}
-
-/* Detalle de aprendiz / acta */
+/* Detalle de aprendiz */
 .detail-feedback {
   min-height: 1.2em;
   margin: 0 0 12px;
@@ -4208,9 +4123,6 @@ body.has-conflict-banner .sidebar {
 }
 
 @media (max-width: 800px) {
-  .act-form {
-    grid-template-columns: 1fr;
-  }
   .learner-summary {
     grid-template-columns: 1fr;
   }
@@ -6854,4 +6766,53 @@ label.informe-anexo-dropzone--compact {
   .update-modal-actions button {
     width: 100%;
   }
+}
+
+/* ---------- Sesión de administrador en la barra lateral ---------- */
+.sidebar-session {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 0 6px;
+}
+
+.sidebar-admin {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.16);
+  color: #99f6e4;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sidebar-logout {
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: rgba(248, 250, 252, 0.65);
+  cursor: pointer;
+}
+
+.sidebar-logout:hover,
+.sidebar-logout:focus-visible {
+  color: #fff;
+  border-color: rgba(248, 250, 252, 0.28);
+  background: rgba(248, 250, 252, 0.08);
+}
+
+.sidebar-logout:disabled {
+  opacity: 0.5;
+  cursor: progress;
 }

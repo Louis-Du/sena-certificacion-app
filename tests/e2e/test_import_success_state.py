@@ -81,7 +81,7 @@ def test_import_success_banner_hides_flow_and_resets_without_losing_type(
     assert page.input_value("#file-input") == ""
 
 
-def test_acta_import_success_offers_act_view(page, app_url):
+def test_acta_import_success_offers_learners_view(page, app_url):
     correctos = Path(__file__).resolve().parents[2] / "archivos_prueba" / "correctos"
     _validate_file(
         page,
@@ -97,8 +97,6 @@ def test_acta_import_success_offers_act_view(page, app_url):
     assert "Acta_certificacion_correcto.pdf" in meta
     assert "aprendiz vinculado" in meta or "aprendices vinculados" in meta
     view_button = page.locator("#view-imported-button")
-    assert view_button.text_content() == "Ver actas"
+    assert view_button.text_content() == "Ver aprendices"
     view_button.click()
-    page.wait_for_selector("#actas-view:not([hidden])")
-    page.wait_for_selector("#acts-list tr")
-    assert "101-2026" in page.locator("#acts-list").text_content()
+    page.wait_for_selector("#aprendices-view:not([hidden])")

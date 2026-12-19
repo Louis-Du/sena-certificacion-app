@@ -23,7 +23,12 @@ def client(tmp_path) -> Generator[TestClient, None, None]:
             yield session
 
     app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="https://testserver") as test_client:
+        setup = test_client.post(
+            "/api/auth/setup",
+            json={"username": "admin", "password": "AdminPrueba123!"},
+        )
+        assert setup.status_code == 201, setup.text
         yield test_client
     app.dependency_overrides.clear()
     engine.dispose()

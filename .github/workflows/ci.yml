@@ -28,8 +28,8 @@ jobs:
       - name: Ejecutar pytest
         env:
           DATABASE_URL: "sqlite:///:memory:"
-        run: pytest
-        # pytest.ini ya ignora tests/e2e
+        run: pytest -m "not e2e"
+        # Las pruebas E2E se ejecutan en el job Playwright, que instala Chromium.
 
   e2e:
     name: Playwright E2E

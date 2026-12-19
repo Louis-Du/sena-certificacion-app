@@ -30,8 +30,10 @@ def _load_icon():
 def run_tray(port: int, on_exit) -> None:
     """Ejecuta el icono en la bandeja (bloqueante)."""
     import pystray
+    from app.services.auth import internal_headers
+    from app.services.tls import local_https_url, local_ssl_context
 
-    url = f"http://127.0.0.1:{port}"
+    url = local_https_url(port)
 
     def open_app(icon, item):
         from app.desktop import request_show
@@ -45,8 +47,12 @@ def run_tray(port: int, on_exit) -> None:
         try:
             import urllib.request
 
-            req = urllib.request.Request(f"{url}/api/sheets/sync/run", method="POST")
-            urllib.request.urlopen(req, timeout=30)
+            req = urllib.request.Request(
+                f"{url}/api/sheets/sync/run",
+                method="POST",
+                headers=internal_headers(),
+            )
+            urllib.request.urlopen(req, timeout=30, context=local_ssl_context())
         except Exception:
             pass
 
@@ -57,8 +63,9 @@ def run_tray(port: int, on_exit) -> None:
             req = urllib.request.Request(
                 f"{url}/api/updates/check?force=1",
                 method="GET",
+                headers=internal_headers(),
             )
-            urllib.request.urlopen(req, timeout=20)
+            urllib.request.urlopen(req, timeout=20, context=local_ssl_context())
         except Exception:
             pass
         from app.desktop import request_eval, request_show

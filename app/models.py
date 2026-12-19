@@ -94,6 +94,9 @@ class Learner(Base):
     email: Mapped[str | None] = mapped_column(String(200), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     termination_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Fecha de evaluación de la etapa productiva (columna FECHA DE EVALUACIÓN de
+    # ACTAS 2026). Es un dato de seguimiento del expediente, no un requisito.
+    evaluation_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # Fecha de recibido del expediente en administracion educativa (columna
     # FECHA DE RECIBIDO EN ADMON EDUCATIVA de ACTAS 2026). Es un dato de
@@ -205,6 +208,11 @@ class RequirementStatusHistory(Base):
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+    # Fecha de negocio en que se recibió el requisito según ACTAS 2026. Es
+    # independiente de ``recorded_at`` (marca de tiempo del import o de la
+    # edición manual): si el archivo no trae la fecha, queda NULL y la interfaz
+    # muestra "Sin dato" en lugar de usar la fecha de importación.
+    received_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     source: Mapped[str | None] = mapped_column(String(100), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Origen de una decision de conflicto: user | bulk | rule. Las decisiones
@@ -365,3 +373,50 @@ class InformeGestionAnexoArchivo(Base):
     anexo: Mapped[InformeGestionAnexo] = relationship(
         back_populates="archivos"
     )
+
+
+# ---------------------------------------------------------------------------
+# Autenticacion del administrador
+# ---------------------------------------------------------------------------
+def _utcnow_naive() -> datetime:
+    """Marca UTC sin zona horaria, compatible con SQLite en todos los motores."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class AdminUser(Base):
+    """Cuenta de administrador que inicia sesion en la aplicacion."""
+
+    __tablename__ = "admin_users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(
+        String(80), unique=True, nullable=False, index=True
+    )
+    # Hash Argon2id; nunca se guarda la contrasena en claro.
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(30), nullable=False, default="admin")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=_utcnow_naive
+    )
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AdminSession(Base):
+    """Sesion activa del administrador; solo se guarda el SHA-256 del token."""
+
+    __tablename__ = "admin_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, nullable=False, index=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=_utcnow_naive
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

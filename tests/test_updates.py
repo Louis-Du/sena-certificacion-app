@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.services import updates
+from app.version import APP_VERSION
 
 
 def _release(version: str = "0.4.0", notes: str = "- feat: novedades\n- fix: corrección"):
@@ -73,7 +74,7 @@ def test_check_for_update_detects_new_release(monkeypatch):
 
     result = updates.check_for_update(force=True)
 
-    assert result["current_version"] == "0.3.0"
+    assert result["current_version"] == APP_VERSION
     assert result["latest_version"] == "0.4.0"
     assert result["update_available"] is True
     assert result["notes_items"][0] == "feat: novedades"
@@ -82,12 +83,12 @@ def test_check_for_update_detects_new_release(monkeypatch):
 
 
 def test_check_for_update_ignores_same_version(monkeypatch):
-    monkeypatch.setattr(updates, "_fetch_latest", lambda: _release("0.3.0"))
+    monkeypatch.setattr(updates, "_fetch_latest", lambda: _release(APP_VERSION))
 
     result = updates.check_for_update(force=True)
 
     assert result["update_available"] is False
-    assert result["latest_version"] == "0.3.0"
+    assert result["latest_version"] == APP_VERSION
 
 
 def test_check_for_update_reports_network_error(monkeypatch):

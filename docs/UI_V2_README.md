@@ -32,7 +32,7 @@ Reinicia la API y fuerza recarga del navegador (Ctrl+F5).
 
 ## Pruebas manuales
 
-1. Navegar con el rail: Cargar → Aprendices → Actas → Indicadores (indicador rosa activo).
+1. Navegar con el rail: Cargar → Aprendices → Indicadores → Informe de gestión (indicador rosa activo).
 2. Cargar un Excel ACTAS 2026 → Validar → debe abrirse **modal** con resumen y conflictos.
 3. Resolver conflictos → Confirmar (barra de progreso visible).
 4. Indicadores: ver 4 KPIs arriba, heatmap debajo; hover en un cuadro con actividad muestra aprendices/importaciones.

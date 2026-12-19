@@ -56,6 +56,23 @@ from app.services.requirements import (
     save_requirement,
 )
 from app.services.validation import TYPE_LABELS
+from app.services.auth import (
+    SESSION_COOKIE,
+    authenticate_admin,
+    auth_status_payload,
+    clear_failed_attempts,
+    clear_session_cookie,
+    create_initial_admin,
+    create_session,
+    current_admin_or_none,
+    ensure_login_not_throttled,
+    purge_expired_sessions,
+    register_failed_attempt,
+    require_admin_session,
+    revoke_session,
+    set_session_cookie,
+    throttle_key,
+)
 
 
 BASE_DIR = resource_root() / "app"
@@ -70,6 +87,11 @@ async def lifespan(_: FastAPI):
             session.commit()
     except Exception:
         pass
+    try:
+        with SessionLocal() as session:
+            purge_expired_sessions(session)
+    except Exception:
+        pass
     from app.services.sheets_sync import run_background_worker
 
     worker_task = asyncio.create_task(run_background_worker())
@@ -81,7 +103,35 @@ async def lifespan(_: FastAPI):
         pass
 
 
-app = FastAPI(title="SENA Certificación", version=APP_VERSION, lifespan=lifespan) # El parámetro lifespan se establece en la función lifespan definida anteriormente el cual inicializa la base de datos al iniciar la aplicación.
+app = FastAPI(
+    title="SENA Certificación",
+    version=APP_VERSION,
+    lifespan=lifespan,
+    # Toda la API exige sesión de administrador salvo las rutas públicas de
+    # autenticación declaradas en app.services.auth.PUBLIC_API_PATHS.
+    dependencies=[Depends(require_admin_session)],
+) # El parámetro lifespan se establece en la función lifespan definida anteriormente el cual inicializa la base de datos al iniciar la aplicación.
+
+
+@app.middleware("http")
+async def serve_fresh_ui_assets(request: Request, call_next):
+    """Evita que el navegador o WebView2 reutilice HTML, JS o CSS antiguos.
+
+    Sin cabeceras de caché, el navegador puede aplicar frescura heurística y
+    ejecutar un ``app.js`` anterior aunque el servidor ya tenga la versión
+    nueva; en ese caso los botones nuevos quedan sin listener. El HTML se
+    sirve con ``no-store`` para que siempre referencie los recursos vigentes y
+    los estáticos usan ``no-cache`` para revalidar contra el ETag.
+    """
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.endswith(".html"):
+        response.headers["Cache-Control"] = "no-store"
+    elif path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static") # Montamos un directorio de archivos estáticos en la ruta /static para servir archivos como imágenes, CSS o JavaScript. 
 
 # Definimos varios modelos de datos usando Pydantic para validar y documentar las solicitudes y respuestas de la API.
@@ -174,10 +224,83 @@ class SheetSyncNotifiedRequest(BaseModel):
 class UpdateDismissRequest(BaseModel):
     version: str
 
-# Esta ruta devuelve el archivo index.html ubicado en el directorio static cuando se accede a la raíz del sitio web. Se utiliza FileResponse para enviar el archivo como respuesta HTTP.
+class AuthCredentialsRequest(BaseModel):
+    username: str = "admin"
+    password: str
+
+# Esta ruta devuelve la interfaz según el estado de la sesión: sin sesión de
+# administrador se sirve login.html; con sesión, la aplicación completa.
 @app.get("/", include_in_schema=False)
-async def index() -> FileResponse:
-    return FileResponse(BASE_DIR / "static" / "index.html")
+async def index(request: Request, session: Session = Depends(get_db)) -> FileResponse:
+    user = current_admin_or_none(request, session)
+    filename = "index.html" if user is not None else "login.html"
+    return FileResponse(
+        BASE_DIR / "static" / filename,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Autenticación del administrador
+# ---------------------------------------------------------------------------
+@app.get("/api/auth/status")
+async def auth_status(request: Request, session: Session = Depends(get_db)) -> dict[str, Any]:
+    return auth_status_payload(request, session)
+
+
+@app.get("/api/auth/me")
+async def auth_me(request: Request, session: Session = Depends(get_db)) -> dict[str, Any]:
+    user = current_admin_or_none(request, session)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Sesión de administrador requerida.")
+    return {"authenticated": True, "username": user.username, "role": user.role}
+
+
+@app.post("/api/auth/setup", status_code=201)
+async def auth_setup(
+    payload: AuthCredentialsRequest,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Primer arranque: crea la única cuenta de administrador."""
+    user = create_initial_admin(session, payload.username, payload.password)
+    token = create_session(session, user)
+    set_session_cookie(response, request, token)
+    return {"authenticated": True, "username": user.username, "role": user.role}
+
+
+@app.post("/api/auth/login")
+async def auth_login(
+    payload: AuthCredentialsRequest,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    username = (payload.username or "").strip()
+    if not username or not payload.password:
+        raise HTTPException(status_code=422, detail="Usuario y contraseña son obligatorios.")
+    key = throttle_key(request, username)
+    ensure_login_not_throttled(key)
+    user = authenticate_admin(session, username, payload.password)
+    if user is None:
+        register_failed_attempt(key)
+        raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos.")
+    clear_failed_attempts(key)
+    token = create_session(session, user)
+    set_session_cookie(response, request, token)
+    return {"authenticated": True, "username": user.username, "role": user.role}
+
+
+@app.post("/api/auth/logout")
+async def auth_logout(
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    revoke_session(session, request.cookies.get(SESSION_COOKIE))
+    clear_session_cookie(response, request)
+    return {"authenticated": False}
 
 
 @app.get("/api/version")

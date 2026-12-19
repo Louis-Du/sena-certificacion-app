@@ -48,6 +48,10 @@ _DROP_CONTENT_TAGS = {
     "video",
     "canvas",
 }
+# Etiquetas peligrosas que además son elementos vacíos (sin cierre). No deben
+# incrementar el contador de contenido descartado porque nunca lo decrementan
+# y suprimirían todo el texto posterior del documento.
+_VOID_DROP_TAGS = {"input", "embed"}
 _TAG_PATTERN = re.compile(r"</?[a-zA-Z][^>]*>")
 
 
@@ -88,7 +92,8 @@ class _SanitizeParser(HTMLParser):
         del attrs
         tag = tag.lower()
         if tag in _DROP_CONTENT_TAGS:
-            self.drop_depth += 1
+            if tag not in _VOID_DROP_TAGS:
+                self.drop_depth += 1
             return
         if self.drop_depth:
             return
@@ -109,7 +114,7 @@ class _SanitizeParser(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         tag = tag.lower()
         if tag in _DROP_CONTENT_TAGS:
-            if self.drop_depth:
+            if tag not in _VOID_DROP_TAGS and self.drop_depth:
                 self.drop_depth -= 1
             return
         if self.drop_depth:
@@ -514,7 +519,8 @@ class _DocxHTMLParser(HTMLParser):
         del attrs
         tag = tag.lower()
         if tag in _DROP_CONTENT_TAGS:
-            self.drop_depth += 1
+            if tag not in _VOID_DROP_TAGS:
+                self.drop_depth += 1
             return
         if self.drop_depth:
             return
@@ -551,7 +557,7 @@ class _DocxHTMLParser(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         tag = tag.lower()
         if tag in _DROP_CONTENT_TAGS:
-            if self.drop_depth:
+            if tag not in _VOID_DROP_TAGS and self.drop_depth:
                 self.drop_depth -= 1
             return
         if self.drop_depth:

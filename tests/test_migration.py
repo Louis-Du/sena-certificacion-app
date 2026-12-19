@@ -132,7 +132,12 @@ def test_migrated_database_is_usable_through_orm_and_api(legacy_engine):
 
     app.dependency_overrides[database.get_db] = override_get_db
     try:
-        with TestClient(app) as client:
+        with TestClient(app, base_url="https://testserver") as client:
+            setup = client.post(
+                "/api/auth/setup",
+                json={"username": "admin", "password": "AdminPrueba123!"},
+            )
+            assert setup.status_code == 201, setup.text
             history = client.get("/api/imports/history").json()["items"]
             assert {item["file_name"] for item in history} == {"viejo.csv", "nuevo.csv"}
             assert client.get("/api/learners").json()["total"] == 1

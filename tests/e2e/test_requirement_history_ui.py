@@ -37,6 +37,13 @@ def test_learner_detail_shows_requirement_history(page, app_url, seed_df14a):
     assert "Saber TyT" in text
     assert "Pendiente" in text
     assert "Edición manual" in text
+    # Un evento manual no tiene fecha de recibido de ACTAS 2026: la columna
+    # principal muestra "Sin dato" y no la marca de tiempo de importación.
+    assert "Recibido" in text
+    assert "Sin dato" in text
+    tracking = page.locator("#learner-tracking").text_content()
+    assert "Terminación de ficha" in tracking
+    assert "Fecha de evaluación" in tracking
 
     updated = page.request.patch(
         f"{app_url}/api/learners/{learner_id}/requirements/{requirement_id}",
