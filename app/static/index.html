@@ -52,6 +52,10 @@
             <span class="nav-label">Informe de gestión</span>
           </a>
         </div>
+        <div class="sidebar-session" id="admin-session" aria-label="Sesión de administrador">
+          <span class="sidebar-admin" id="admin-username" title="Sesión de administrador">Admin</span>
+          <button class="sidebar-logout" id="admin-logout" type="button" title="Cerrar sesión de administrador">Salir</button>
+        </div>
         <button class="sidebar-version" id="app-version" type="button" aria-label="Versión de la aplicación. Buscar actualizaciones." title="Buscar actualizaciones">v0.0.0</button>
       </nav>
 
@@ -1213,6 +1217,7 @@
   </div>
 
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+  <script src="/static/auth-guard.js?v=20261218-v1"></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <script src="/static/app.js?v=20261210-v25"></script>
   <script src="/static/ui-enhancements.js?v=20261117-v14"></script>

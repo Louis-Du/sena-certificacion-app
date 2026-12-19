@@ -6767,3 +6767,52 @@ label.informe-anexo-dropzone--compact {
     width: 100%;
   }
 }
+
+/* ---------- Sesión de administrador en la barra lateral ---------- */
+.sidebar-session {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 0 6px;
+}
+
+.sidebar-admin {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.16);
+  color: #99f6e4;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sidebar-logout {
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: rgba(248, 250, 252, 0.65);
+  cursor: pointer;
+}
+
+.sidebar-logout:hover,
+.sidebar-logout:focus-visible {
+  color: #fff;
+  border-color: rgba(248, 250, 252, 0.28);
+  background: rgba(248, 250, 252, 0.08);
+}
+
+.sidebar-logout:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}

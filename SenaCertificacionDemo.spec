@@ -51,6 +51,8 @@ a = Analysis(
         "xlrd",
         "fitz",
         "pymupdf",
+        "argon2",
+        "cryptography",
     ],
 )
 pyz = PYZ(a.pure)

@@ -7,7 +7,7 @@ services:
       - "8000:8000"
     volumes:
       - app_data:/app/data
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    command: python serve.py
 
 volumes:
   app_data:

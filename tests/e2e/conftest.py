@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import socket
 import sqlite3
+import ssl
 import subprocess
 import sys
 import time
@@ -21,12 +22,14 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DF14A_HEADER = "DOCUMENTO,NOMBRES,FICHA,PROGRAMA,ESTADO_ASPIRANTE\n"
+E2E_ADMIN = {"username": "admin", "password": "AdminPrueba123!"}
 
 
 @dataclass
 class LiveServer:
     url: str
     db_path: Path
+    cert_path: Path | None = None
 
     def count(self, table: str) -> int:
         connection = sqlite3.connect(self.db_path)
@@ -44,29 +47,41 @@ def _free_port() -> int:
 
 @pytest.fixture
 def live_server(tmp_path) -> LiveServer:
+    from app.services.tls import ensure_local_certificate
+
     port = _free_port()
     db_path = tmp_path / "e2e.db"
-    env = {**os.environ, "DATABASE_URL": f"sqlite:///{db_path.as_posix()}"}
+    cert_path, key_path = ensure_local_certificate(tmp_path / "tls")
+    env = {
+        **os.environ,
+        "DATABASE_URL": f"sqlite:///{db_path.as_posix()}",
+        "SENA_TLS_DIR": str(cert_path.parent),
+        "SENA_DATA_DIR": str(tmp_path / "data"),
+    }
     process = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
-         "--port", str(port), "--log-level", "warning"],
+         "--port", str(port), "--log-level", "warning",
+         "--ssl-certfile", str(cert_path), "--ssl-keyfile", str(key_path)],
         cwd=REPO_ROOT,
         env=env,
     )
-    url = f"http://127.0.0.1:{port}"
+    url = f"https://127.0.0.1:{port}"
+    ssl_context = ssl.create_default_context(cafile=str(cert_path))
     deadline = time.monotonic() + 30
     while True:
         if process.poll() is not None:
             raise RuntimeError("El servidor E2E terminó antes de estar listo.")
         try:
-            with urllib.request.urlopen(f"{url}/api/information-types", timeout=1):
+            with urllib.request.urlopen(
+                f"{url}/api/version", timeout=2, context=ssl_context
+            ):
                 break
         except (urllib.error.URLError, ConnectionError, OSError):
             if time.monotonic() > deadline:
                 process.terminate()
                 raise RuntimeError("El servidor E2E no respondió a tiempo.")
             time.sleep(0.1)
-    yield LiveServer(url=url, db_path=db_path)
+    yield LiveServer(url=url, db_path=db_path, cert_path=cert_path)
     process.terminate()
     try:
         process.wait(timeout=10)
@@ -77,6 +92,30 @@ def live_server(tmp_path) -> LiveServer:
 @pytest.fixture
 def app_url(live_server: LiveServer) -> str:
     return live_server.url
+
+
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args):
+    """El certificado local es autofirmado: Playwright lo acepta en las pruebas."""
+    return {**browser_context_args, "ignore_https_errors": True}
+
+
+@pytest.fixture(autouse=True)
+def _admin_authenticated(request, live_server, page):
+    """Crea el administrador de prueba e inicia sesión antes de cada prueba E2E.
+
+    Las pruebas que necesitan comprobar la pantalla de acceso usan el marcador
+    ``sin_login`` para omitir este inicio de sesión automático.
+    """
+    if request.node.get_closest_marker("sin_login"):
+        return
+    status = page.request.get(f"{live_server.url}/api/auth/status")
+    assert status.ok, status.text()
+    if status.json().get("needs_setup"):
+        response = page.request.post(
+            f"{live_server.url}/api/auth/setup", data=E2E_ADMIN
+        )
+        assert response.ok, response.text()
 
 
 @pytest.fixture

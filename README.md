@@ -13,6 +13,39 @@ Primer vertical del sistema de informacion para cargar y validar archivos usados
 - Los contadores, las reglas por tipo y las decisiones administrativas pendientes
   estan documentados en [`docs/validation_rules.md`](docs/validation_rules.md).
 
+## Acceso de administrador y cifrado TLS (HTTPS)
+
+La aplicacion sirve toda la interfaz y la API por **HTTPS** con un certificado
+local y exige **iniciar sesion como administrador** antes de mostrar cualquier
+dato o formulario.
+
+- **Certificado TLS local**: al arrancar se genera (o reutiliza) un certificado
+  autofirmado en `data/tls/localhost.crt` con su clave `data/tls/localhost.key`
+  (SAN `localhost` + `127.0.0.1`, valido 825 dias). `demo.py` y `main.py` lo pasan
+  a `uvicorn` con `ssl_certfile`/`ssl_keyfile`, por lo que el login, la validacion,
+  la confirmacion y el intercambio de informacion viajan cifrados por TLS.
+- **Acceso de administrador**: en el primer uso la pantalla de acceso pide crear
+  la cuenta unica de administrador (usuario + contrasena de 8+ caracteres). Las
+  contrasenas se guardan con **Argon2id** (`argon2-cffi`), nunca en texto plano.
+- **Sesion**: cookie `sena_session` con `HttpOnly`, `SameSite=Lax` y `Secure`
+  cuando el esquema es HTTPS; en la base solo se almacena el SHA-256 del token y
+  caduca a las 12 horas (`SENA_SESSION_HOURS`). Tras 5 intentos fallidos el login
+  se bloquea temporalmente (429). "Salir" revoca la sesion y vuelve al acceso.
+- **API protegida**: todas las rutas `/api/*` exigen sesion salvo
+  `/api/auth/status`, `/api/auth/setup`, `/api/auth/login`, `/api/auth/logout`,
+  `/api/auth/me` y `/api/version`. Sin sesion, `/` sirve la pantalla de acceso.
+- **Integracion local**: la bandeja del sistema, la segunda instancia y la prueba
+  de arranque usan un token interno en `data/internal_api_token.txt` y confian en
+  el certificado local (`ssl.create_default_context(cafile=...)`), sin desactivar
+  la verificacion TLS.
+- **Ventana de escritorio**: WebView2 no confia por defecto en el certificado
+  autofirmado; `run_desktop_window` activa `--ignore-certificate-errors` solo para
+  la ventana embebida que apunta a `127.0.0.1`. Para navegadores externos se
+  puede confiar en `data/tls/localhost.crt` o instalar la CA con `mkcert`.
+
+Variables de entorno utiles: `SENA_DATA_DIR`, `SENA_TLS_DIR`,
+`SENA_SESSION_HOURS`, `SENA_COOKIE_SECURE` (forzar `1`/`0`), `HOST` y `PORT`.
+
 ## Modelo inicial de datos
 
 La base de datos ya separa la informacion de negocio de los registros genericos de
@@ -191,10 +224,20 @@ confirmacion limpia el estado pendiente.
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+python main.py
 ```
 
-Luego abre `http://127.0.0.1:8000`.
+Luego abre `https://127.0.0.1:3000` (el certificado es autofirmado: acepta el
+aviso del navegador o confia en `data/tls/localhost.crt`) y crea la cuenta de
+administrador en el primer acceso.
+
+Alternativa con `uvicorn` directo (el certificado debe existir; `python main.py`
+lo genera en el primer arranque):
+
+```powershell
+uvicorn app.main:app --host 127.0.0.1 --port 8000 `
+  --ssl-certfile data/tls/localhost.crt --ssl-keyfile data/tls/localhost.key
+```
 
 ## Ejecutar con Docker
 
@@ -204,8 +247,14 @@ Requiere Docker Desktop con el motor Docker activo. Desde la raiz del proyecto:
 docker compose up --build
 ```
 
-Luego abre `http://127.0.0.1:8000`. La imagen se reconstruye con
+Luego abre `https://127.0.0.1:8000` y acepta el aviso del certificado
+autofirmado local (o confia en el certificado generado dentro del volumen
+`app_data`, en `tls/localhost.crt`). La imagen reconstruye con
 `docker compose up --build`; si cambias el codigo, vuelve a ejecutar ese comando.
+
+Para un despliegue accesible en red con un dominio real se recomienda colocar un
+proxy inverso (Caddy/Nginx) delante y dejar que el proxy termine TLS con
+Let's Encrypt; no expongas el backend directamente a Internet.
 
 Para detener el servicio:
 

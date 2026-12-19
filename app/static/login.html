@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SENA Certificación · Acceso de administrador</title>
+  <link rel="icon" href="/static/icon.png">
+  <link href="/static/login.css?v=20261218-v1" rel="stylesheet">
+</head>
+<body class="auth-body">
+  <main class="auth-shell">
+    <section class="auth-card" aria-labelledby="auth-title">
+      <div class="auth-brand">
+        <span class="auth-brand-mark" aria-hidden="true">SC</span>
+        <div>
+          <p class="auth-eyebrow">SENA Certificación</p>
+          <p class="auth-brand-sub">Administración de certificación</p>
+        </div>
+      </div>
+
+      <span class="auth-tls-badge" id="auth-tls-badge" role="status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+        </svg>
+        <span id="auth-tls-text">Verificando conexión segura…</span>
+      </span>
+
+      <h1 id="auth-title">Acceso de administrador</h1>
+      <p class="auth-subtitle" id="auth-subtitle">
+        Inicia sesión para cargar, validar y compartir la información de los formularios.
+      </p>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <label class="auth-field">
+          <span>Usuario</span>
+          <input id="auth-username" name="username" type="text" autocomplete="username"
+                 autocapitalize="none" spellcheck="false" maxlength="50" required placeholder="admin">
+        </label>
+
+        <label class="auth-field">
+          <span>Contraseña</span>
+          <input id="auth-password" name="password" type="password"
+                 autocomplete="current-password" maxlength="256" required placeholder="Mínimo 8 caracteres">
+        </label>
+
+        <label class="auth-field" id="auth-confirm-field" hidden>
+          <span>Confirmar contraseña</span>
+          <input id="auth-confirm" name="confirm_password" type="password"
+                 autocomplete="new-password" maxlength="256" placeholder="Repite la contraseña">
+        </label>
+
+        <p class="auth-error" id="auth-error" role="alert" hidden></p>
+
+        <button class="auth-submit" id="auth-submit" type="submit">Iniciar sesión</button>
+      </form>
+
+      <p class="auth-footnote" id="auth-footnote">
+        La sesión se guarda en una cookie segura (HttpOnly + Secure) y el tráfico viaja cifrado con TLS.
+      </p>
+    </section>
+  </main>
+
+  <script src="/static/login.js?v=20261218-v1"></script>
+</body>
+</html>

@@ -25,6 +25,8 @@ if getattr(sys, "frozen", False):
         pass
 
 from app.main import app
+from app.services.auth import internal_headers
+from app.services.tls import ensure_local_certificate, local_https_url, local_ssl_context
 import uvicorn
 
 
@@ -386,7 +388,16 @@ def run_desktop_window(url: str, background: bool = False) -> None:
     La ventana se crea siempre en este proceso (el principal) y queda oculta
     cuando la aplicación arranca en segundo plano. La bandeja del sistema puede
     mostrarla después sin lanzar otra instancia.
+
+    El servidor local es HTTPS con un certificado autofirmado propio. WebView2
+    no confía en él por defecto, así que se permite el certificado local de
+    loopback en la ventana embebida (el tráfico sigue cifrado con TLS y el
+    servidor solo escucha en 127.0.0.1).
     """
+    if url.startswith("https://127.0.0.1") or url.startswith("https://localhost"):
+        os.environ.setdefault(
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--ignore-certificate-errors"
+        )
     try:
         import webview
     except ImportError:
@@ -523,16 +534,21 @@ def _open_existing_instance(timeout: float = 25.0) -> None:
     import webbrowser
 
     deadline = time.monotonic() + timeout
+    ssl_context = local_ssl_context()
+    headers = internal_headers()
     while time.monotonic() < deadline:
         port = _read_port_file()
         if port:
             try:
                 request = urllib.request.Request(
-                    f"http://127.0.0.1:{port}/api/desktop/show",
+                    f"{local_https_url(port)}/api/desktop/show",
                     method="POST",
                     data=b"",
+                    headers=headers,
                 )
-                with urllib.request.urlopen(request, timeout=5) as response:
+                with urllib.request.urlopen(
+                    request, timeout=5, context=ssl_context
+                ) as response:
                     payload = json.loads(response.read() or b"{}")
                 if payload.get("shown"):
                     return
@@ -545,7 +561,7 @@ def _open_existing_instance(timeout: float = 25.0) -> None:
         time.sleep(0.4)
 
     port = _read_port_file() or 8000
-    webbrowser.open(f"http://127.0.0.1:{port}")
+    webbrowser.open(local_https_url(port))
 
 
 if __name__ == "__main__":
@@ -560,9 +576,17 @@ if __name__ == "__main__":
         sys.exit(0)
 
     port = available_port(int(os.getenv("PORT", "8000")))
-    url = f"http://127.0.0.1:{port}"
+    cert_path, key_path = ensure_local_certificate()
+    url = local_https_url(port)
     server = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="info")
+        uvicorn.Config(
+            app,
+            host="127.0.0.1",
+            port=port,
+            log_level="info",
+            ssl_certfile=str(cert_path),
+            ssl_keyfile=str(key_path),
+        )
     )
     server_thread = threading.Thread(target=server.run, daemon=True)
     server_thread.start()
@@ -574,8 +598,13 @@ if __name__ == "__main__":
             import urllib.request
 
             print(f"{APP_NAME} {APP_VERSION} - prueba de arranque")
+            ssl_context = local_ssl_context(cert_path)
+            headers = internal_headers()
             for path in ("/", "/api/version", "/api/learners"):
-                with urllib.request.urlopen(f"{url}{path}", timeout=10) as response:
+                request = urllib.request.Request(f"{url}{path}", headers=headers)
+                with urllib.request.urlopen(
+                    request, timeout=10, context=ssl_context
+                ) as response:
                     print(f"  {path} -> HTTP {response.status}")
             print("SMOKE_OK")
         else:
